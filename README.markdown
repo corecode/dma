@@ -19,6 +19,8 @@ Install by a package manager
 * Ubuntu `sudo apt install dma`
 * Arch `yaourt -S dma`
 
+There is also a package for other platforms in [pkgsrc](https://pkgsrc.org/) as [mail/dma](https://pkgsrc.se/mail/dma).  This is has been tested on NetBSD, OmniOS, MacOS and Debian Testing.
+
 Building
 --------
 
