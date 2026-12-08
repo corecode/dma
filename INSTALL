@@ -4,6 +4,16 @@ Installing DMA:
 On most systems (with a development environment installed) you should be able to compile DMA with:
     make
 
+When started as root, DMA drops privileges to the account specified by the
+build-time `DMA_USER` definition, which defaults to `mail`. When building from
+the top-level directory, pass the name of an existing non-root account as a C
+string. This command selects the `dma` account.
+
+    make CPPFLAGS='-DDMA_USER=\"dma\"'
+
+Existing builds can still define `DMA_ROOT_USER`. If both names are defined,
+`DMA_USER` takes precedence.
+
 Once it have compiled it successfully, you can install it with:
     make install sendmail-link mailq-link install-spool-dirs install-etc
 

@@ -461,18 +461,18 @@ main(int argc, char **argv)
 
 	/*
 	 * We never run as root.  If called by root, drop permissions
-	 * to the mail user.
+	 * to the configured DMA user.
 	 */
 	if (geteuid() == 0 || getuid() == 0) {
 		struct passwd *pw;
 
 		errno = 0;
-		pw = getpwnam(DMA_ROOT_USER);
+		pw = getpwnam(DMA_USER);
 		if (pw == NULL) {
 			if (errno == 0)
-				errx(EX_CONFIG, "user '%s' not found", DMA_ROOT_USER);
+				errx(EX_CONFIG, "user '%s' not found", DMA_USER);
 			else
-				err(EX_OSERR, "cannot drop root privileges");
+				err(EX_OSERR, "getpwnam for user '%s' failed", DMA_USER);
 		}
 
 		if (setuid(pw->pw_uid) != 0)

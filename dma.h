@@ -85,8 +85,13 @@
 
 #define SPOOL_FLUSHFILE	"flush"
 
-#ifndef DMA_ROOT_USER
-#define DMA_ROOT_USER	"mail"
+#ifndef DMA_USER
+/* Accept the old build-time name for compatibility with downstream packages. */
+#ifdef DMA_ROOT_USER
+#define DMA_USER	DMA_ROOT_USER
+#else
+#define DMA_USER	"mail"
+#endif
 #endif
 #ifndef DMA_GROUP
 #define DMA_GROUP	"mail"
