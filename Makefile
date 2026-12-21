@@ -87,6 +87,8 @@ install-etc:
 aliases_parse.c: aliases_parse.y
 	${YACC} -d -o aliases_parse.c aliases_parse.y
 
+aliases_scan.o: aliases_parse.c
+
 aliases_scan.c: aliases_scan.l
 	${LEX} -t aliases_scan.l > aliases_scan.c
 
