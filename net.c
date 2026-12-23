@@ -593,6 +593,8 @@ deliver_to_host(struct qitem *it, struct mx_hostentry *host)
 	if (perform_server_greeting(fd, &features) != 0) {
 		syslog(LOG_ERR, "Could not perform server greeting at %s [%s]: %s",
 			host->host, host->addr, neterr);
+		snprintf(errmsg, sizeof(errmsg), "%s [%s] did not like our greeting:\n%s",
+			 host->host, host->addr, neterr);
 		return -1;
 	}
 
