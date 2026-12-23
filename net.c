@@ -414,6 +414,7 @@ close_connection(int fd)
 		    ((config.features & NOSSL) == 0))
 			SSL_shutdown(config.ssl);
 		SSL_free(config.ssl);
+		config.ssl = NULL;
 	}
 
 	close(fd);
