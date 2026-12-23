@@ -439,6 +439,10 @@ static void parse_auth_line(char* line, struct smtp_auth_mechanisms* auth) {
 	}
 }
 
+/*
+ * Returns 0 on success, -1 if the server permanently rejected the greeting
+ * (5xx) and 1 on any other failure, which should be retried later.
+ */
 int perform_server_greeting(int fd, struct smtp_features* features) {
 	send_remote_command(fd, "%s %s", config.features & LMTP ? "LHLO" : "EHLO", hostname());
 
@@ -456,7 +460,7 @@ int perform_server_greeting(int fd, struct smtp_features* features) {
 
 	// Got an unexpected response
 	if (res != 2)
-		return -1;
+		return res == 5 ? -1 : 1;
 
 	// Reset all features
 	memset(features, 0, sizeof(*features));
@@ -475,7 +479,7 @@ int perform_server_greeting(int fd, struct smtp_features* features) {
 		// above unless we reached the end of the buffer.
 		// In that case we will raise an error.
 		if (!*p) {
-			return -1;
+			return 1;
 		}
 
 		// Otherwise p points to the newline character which
@@ -496,7 +500,7 @@ int perform_server_greeting(int fd, struct smtp_features* features) {
 		//    that is already done in read_remote().
 		if ((strncmp(line, "250-", 4) != 0) && (strncmp(line, "250 ", 4) != 0)) {
 			syslog(LOG_ERR, "Invalid line: %s\n", line);
-			return -1;
+			return 1;
 		}
 
 		// Skip the prefix
@@ -590,12 +594,17 @@ deliver_to_host(struct qitem *it, struct mx_hostentry *host)
 	}
 
 	// Say EHLO
-	if (perform_server_greeting(fd, &features) != 0) {
-		syslog(LOG_ERR, "Could not perform server greeting at %s [%s]: %s",
-			host->host, host->addr, neterr);
+	error = perform_server_greeting(fd, &features);
+	if (error < 0) {
+		syslog(LOG_ERR, "remote delivery to %s [%s] failed after greeting: %s",
+		       host->host, host->addr, neterr);
 		snprintf(errmsg, sizeof(errmsg), "%s [%s] did not like our greeting:\n%s",
 			 host->host, host->addr, neterr);
-		return -1;
+		goto out;
+	} else if (error > 0) {
+		syslog(LOG_NOTICE, "remote delivery deferred: %s [%s] failed after greeting: %s",
+		       host->host, host->addr, neterr);
+		goto out;
 	}
 
 	/*
