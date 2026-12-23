@@ -174,6 +174,10 @@ read_remote(int fd, int extbufsize, char *extbuf)
 					strlcpy(neterr, strerror(errno), sizeof(neterr));
 					goto error;
 				}
+				if (rlen == 0) {
+					strlcpy(neterr, "Connection closed by remote host", sizeof(neterr));
+					goto error;
+				}
 			}
 			len += rlen;
 
