@@ -491,7 +491,9 @@ int perform_server_greeting(int fd, struct smtp_features* features) {
 		p++;
 
 		// Terminte the string (and remove the carriage-return character)
-		*--line = '\0';
+		if (line > linebuffer)
+			line--;
+		*line = '\0';
 		line = linebuffer;
 
 		// End main loop for empty lines
