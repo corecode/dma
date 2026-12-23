@@ -696,9 +696,17 @@ int
 deliver_remote(struct qitem *it)
 {
 	struct mx_hostentry *hosts, *h;
+	struct sigaction act;
 	const char *host;
 	int port;
 	int error = 1, smarthost = 0;
+
+	/* A server closing the connection must not kill us */
+	act.sa_handler = SIG_IGN;
+	act.sa_flags = 0;
+	sigemptyset(&act.sa_mask);
+	if (sigaction(SIGPIPE, &act, NULL) != 0)
+		syslog(LOG_WARNING, "can not set signal handler: %m");
 
 	port = SMTP_PORT;
 
