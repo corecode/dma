@@ -174,6 +174,10 @@ read_remote(int fd, int extbufsize, char *extbuf)
 					strlcpy(neterr, strerror(errno), sizeof(neterr));
 					goto error;
 				}
+				if (rlen == 0) {
+					strlcpy(neterr, "Connection closed by remote host", sizeof(neterr));
+					goto error;
+				}
 			}
 			len += rlen;
 
@@ -414,6 +418,7 @@ close_connection(int fd)
 		    ((config.features & NOSSL) == 0))
 			SSL_shutdown(config.ssl);
 		SSL_free(config.ssl);
+		config.ssl = NULL;
 	}
 
 	close(fd);
@@ -438,6 +443,10 @@ static void parse_auth_line(char* line, struct smtp_auth_mechanisms* auth) {
 	}
 }
 
+/*
+ * Returns 0 on success, -1 if the server permanently rejected the greeting
+ * (5xx) and 1 on any other failure, which should be retried later.
+ */
 int perform_server_greeting(int fd, struct smtp_features* features) {
 	send_remote_command(fd, "%s %s", config.features & LMTP ? "LHLO" : "EHLO", hostname());
 
@@ -455,7 +464,7 @@ int perform_server_greeting(int fd, struct smtp_features* features) {
 
 	// Got an unexpected response
 	if (res != 2)
-		return -1;
+		return res == 5 ? -1 : 1;
 
 	// Reset all features
 	memset(features, 0, sizeof(*features));
@@ -474,15 +483,17 @@ int perform_server_greeting(int fd, struct smtp_features* features) {
 		// above unless we reached the end of the buffer.
 		// In that case we will raise an error.
 		if (!*p) {
-			return -1;
+			return 1;
 		}
 
 		// Otherwise p points to the newline character which
 		// we will skip.
 		p++;
 
-		// Terminte the string (and remove the carriage-return character)
-		*--line = '\0';
+		// Terminate the string (and remove the carriage-return character)
+		if (line > linebuffer)
+			line--;
+		*line = '\0';
 		line = linebuffer;
 
 		// End main loop for empty lines
@@ -495,7 +506,7 @@ int perform_server_greeting(int fd, struct smtp_features* features) {
 		//    that is already done in read_remote().
 		if ((strncmp(line, "250-", 4) != 0) && (strncmp(line, "250 ", 4) != 0)) {
 			syslog(LOG_ERR, "Invalid line: %s\n", line);
-			return -1;
+			return 1;
 		}
 
 		// Skip the prefix
@@ -589,10 +600,17 @@ deliver_to_host(struct qitem *it, struct mx_hostentry *host)
 	}
 
 	// Say EHLO
-	if (perform_server_greeting(fd, &features) != 0) {
-		syslog(LOG_ERR, "Could not perform server greeting at %s [%s]: %s",
-			host->host, host->addr, neterr);
-		return -1;
+	error = perform_server_greeting(fd, &features);
+	if (error < 0) {
+		syslog(LOG_ERR, "remote delivery to %s [%s] failed after greeting: %s",
+		       host->host, host->addr, neterr);
+		snprintf(errmsg, sizeof(errmsg), "%s [%s] did not like our greeting:\n%s",
+			 host->host, host->addr, neterr);
+		goto out;
+	} else if (error > 0) {
+		syslog(LOG_NOTICE, "remote delivery deferred: %s [%s] failed after greeting: %s",
+		       host->host, host->addr, neterr);
+		goto out;
 	}
 
 	/*
@@ -696,9 +714,17 @@ int
 deliver_remote(struct qitem *it)
 {
 	struct mx_hostentry *hosts, *h;
+	struct sigaction act;
 	const char *host;
 	int port;
 	int error = 1, smarthost = 0;
+
+	/* A server closing the connection must not kill us */
+	act.sa_handler = SIG_IGN;
+	act.sa_flags = 0;
+	sigemptyset(&act.sa_mask);
+	if (sigaction(SIGPIPE, &act, NULL) != 0)
+		syslog(LOG_WARNING, "can not set signal handler: %m");
 
 	port = SMTP_PORT;
 
