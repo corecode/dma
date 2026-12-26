@@ -490,7 +490,7 @@ int perform_server_greeting(int fd, struct smtp_features* features) {
 		// we will skip.
 		p++;
 
-		// Terminte the string (and remove the carriage-return character)
+		// Terminate the string (and remove the carriage-return character)
 		if (line > linebuffer)
 			line--;
 		*line = '\0';
